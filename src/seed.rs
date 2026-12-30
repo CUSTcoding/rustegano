@@ -1,5 +1,5 @@
-//! Validação BIP39 e codificação em tamanho fixo (não revela 12/24 palavras).
 use bip39::{Language, Mnemonic};
+use unicode_normalization::UnicodeNormalization;
 use zeroize::Zeroizing;
 
 use crate::Result;
@@ -12,8 +12,21 @@ pub struct Secret {
     pub passphrase: Zeroizing<String>,
 }
 
+pub fn normalize(text: &str) -> Zeroizing<String> {
+    let mut out = Zeroizing::new(String::with_capacity(text.len() * 18));
+    text.nfkd().for_each(|c| out.push(c));
+    out
+}
+
 pub fn encode(words: &str, passphrase: &str) -> Result<Zeroizing<Vec<u8>>> {
-    let clean = Zeroizing::new(words.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase());
+    let mut clean = Zeroizing::new(String::with_capacity(words.len() * 2));
+    for word in words.split_whitespace() {
+        if !clean.is_empty() {
+            clean.push(' ');
+        }
+        word.chars().for_each(|c| clean.push(c.to_ascii_lowercase()));
+    }
+    let passphrase = normalize(passphrase);
     let m = Mnemonic::parse_in(Language::English, clean.as_str())
         .map_err(|_| "seed BIP39 inválida (palavras, checksum ou comprimento)")?;
     let entropy = Zeroizing::new(m.to_entropy());

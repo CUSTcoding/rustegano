@@ -1,8 +1,23 @@
 # Rustegano
 
-`rustegano` divide uma seed BIP39 em várias imagens PNG, JPG/JPEG, WebP ou SVG. Cada imagem contém uma parte cifrada da seed e é protegida pela sua própria password.
+`rustegano` divide uma seed BIP39 em várias imagens PNG RGB/RGBA. Cada parte é protegida por signatários e um quórum configurável.
 
-O modelo é **N-de-N**: para recuperar a seed, são necessárias todas as imagens pertencentes ao mesmo cofre e a password correspondente a cada uma. O ficheiro original não é alterado; o resultado é escrito numa pasta separada.
+O modelo é **limiar (t-of-p)**: um cofre possui entre 2 e 8 signatários, cada um protegido por uma password própria, e pode ser recuperado por qualquer conjunto com exatamente o quórum configurado. O ficheiro original não é alterado; o resultado é escrito numa pasta separada.
+
+## Recursos
+
+- Seeds BIP39 em inglês com 12 ou 24 palavras.
+- Passphrase BIP39 opcional.
+- De 3 a 32 imagens por cofre.
+- De 2 a 8 signatários por cofre e quórum entre 2 e o número de signatários.
+- Password gerada ou validada com 12 caracteres mínimos e força zxcvbn máxima.
+- Signatários protegidos por passwords diferentes.
+- Verificação sem exibir a seed.
+- Recuperação com confirmação explícita antes de mostrar a seed e a passphrase.
+- Entradas PNG RGB/RGBA de 8 bits.
+- Saídas gravadas como PNG RGB/RGBA sem alterar os ficheiros originais.
+
+No modelo atual, por exemplo, `--signatarios 5 --quorum 3` permite recuperar o cofre com qualquer combinação de 3 das 5 passwords. Todas as combinações possíveis de signatários são protegidas de forma independente no payload.
 
 > **Importante:** o Rustegano é uma ferramenta experimental e não foi auditado por especialistas independentes. Não use como única cópia de uma seed, nem como substituto de um cofre seguro adequado ao seu modelo de risco.
 
@@ -19,26 +34,14 @@ O modelo é **N-de-N**: para recuperar a seed, são necessárias todas as imagen
 - [Limitações e riscos](#limitações-e-riscos)
 - [Resolução de problemas](#resolução-de-problemas)
 
-## Recursos
-
-- Seeds BIP39 em inglês com 12 ou 24 palavras.
-- Passphrase BIP39 opcional.
-- De 3 a 32 imagens por cofre.
-- Password mínima de 12 caracteres, uma por imagem e todas diferentes.
-- Verificação sem exibir a seed.
-- Recuperação com confirmação explícita antes de mostrar a seed e a passphrase.
-- Suporte a PNG, JPG/JPEG e WebP.
-- Suporte a SVG rasterizado automaticamente.
-- Saídas sempre gravadas como PNG RGB/RGBA.
-
 ## Início rápido
 
 ```bash
 # 1. Compilar
 cargo build --release
 
-# 2. Criar um cofre com 3 imagens
-./target/release/rustegano create foto1.jpg foto2.png foto3.webp --out cofre/
+# 2. Criar um cofre com 3 imagens, 4 signatários e quórum 3
+./target/release/rustegano create foto1.png foto2.png foto3.png --out cofre/ --signatarios 4 --quorum 3
 
 # 3. Verificar o cofre sem revelar a seed
 ./target/release/rustegano verify cofre/foto1.png cofre/foto2.png cofre/foto3.png
@@ -51,7 +54,7 @@ Na criação, prepare:
 
 1. Uma seed BIP39 válida em inglês, com 12 ou 24 palavras.
 2. Uma passphrase BIP39 opcional.
-3. Uma password diferente de pelo menos 12 caracteres para cada imagem.
+3. Uma password diferente e forte para cada um dos signatários.
 
 A criação é cancelada se uma imagem estiver demasiado pequena, uma saída já existir ou uma password não cumprir os requisitos.
 
@@ -76,16 +79,7 @@ cargo test
 
 ## Utilização
 
-A ordem das imagens não é relevante durante a recuperação ou verificação, desde que cada password seja fornecida na mesma posição correspondente à imagem.
-
-Consulte a ajuda integrada a qualquer momento:
-
-```bash
-./target/release/rustegano --help
-./target/release/rustegano create --help
-./target/release/rustegano verify --help
-./target/release/rustegano recover --help
-```
+A ordem das imagens não é relevante. Na verificação ou recuperação, introduza exatamente o número de passwords correspondente ao quórum; a ordem das passwords pode ser qualquer uma das combinações válidas.
 
 ### Convenção de nomes
 
@@ -93,59 +87,24 @@ Cada ficheiro de saída usa o nome base da imagem original e a extensão `.png`:
 
 | Entrada | Saída |
 |---|---|
-| `familia.jpg` | `familia.png` |
-| `pais2.jpeg` | `pais2.png` |
-| `logotipo.svg` | `logotipo.png` |
+| `familia.png` | `familia.png` |
+| `pais2.png` | `pais2.png` |
 
-Os nomes devem continuar únicos dentro da pasta de saída. Por exemplo, `foto.jpg` e `foto.png` não podem ser usados na mesma operação porque ambas gerariam `foto.png`.
+Os nomes devem continuar únicos dentro da pasta de saída.
 
 ### Criar um cofre
 
 ```bash
-./target/release/rustegano create foto1.png foto2.png foto3.png --out cofre/
+./target/release/rustegano create foto1.png foto2.png foto3.png --out cofre/ --signatarios 4 --quorum 3
 ```
 
-O comando pede, nesta ordem:
+A criação pede, nesta ordem:
 
-1. Quantidade da seed: 12 ou 24 palavras.
-2. Seed BIP39 em inglês, visivelmente, para revisão.
-3. Confirmação escrita como `SIM`.
-4. Passphrase BIP39 de forma oculta, deixando apenas Enter se não existir, seguida da repetição para confirmação.
-5. Uma password diferente para cada imagem, de forma oculta, repetida para confirmação.
+1. A seed BIP39 em inglês de 12 ou 24 palavras, de forma oculta.
+2. A passphrase BIP39 de forma oculta, deixando Enter se não houver.
+3. Uma password forte e repetida para cada signatário.
 
-A passphrase do BIP39 é distinta das passwords individuais das imagens.
-
-As cópias modificadas são guardadas em `cofre/`. A pasta de destino deve existir ou pode ser criada automaticamente, mas nenhum ficheiro de saída pode já existir ou estar repetido. Depois de criar os ficheiros, a aplicação testa automaticamente a recuperação a partir deles.
-
-Exemplo:
-
-```bash
-./target/release/rustegano create a.png b.png c.png d.png --out cofres/familia/
-```
-
-Ao executar `-c/--create`, a aplicação primeiro apresenta:
-
-```text
-Escolhe o tamanho da seed:
-  1 - 12 palavras
-  2 - 24 palavras
-Opção:
-```
-
-Depois pede as palavras visivelmente, mostra exatamente o texto digitado e pergunta se está correto. A criação só continua após escrever `SIM`.
-
-```text
-Seed digitada: abandon abandon ... about
-A seed está correta? Escreve SIM para continuar ou NÃO para repetir:
-```
-
-A criação pede nesta ordem:
-
-1. A quantidade da seed: 12 ou 24 palavras.
-2. A seed BIP39 em inglês, visivelmente, para revisão.
-3. Confirmação escrita como `SIM`.
-4. A passphrase BIP39, deixando apenas Enter se não existir.
-5. Uma password diferente para cada imagem, repetida para confirmação.
+A passphrase do BIP39 é distinta das passwords dos signatários. Use `rustegano password` para gerar uma password forte. As cópias são escritas em `--out` e a recuperação é testada a partir dos ficheiros antes da operação terminar.
 
 ### Verificar um cofre
 
@@ -173,80 +132,80 @@ A seed vai aparecer no ecrã. Escreve MOSTRAR para continuar:
 
 Escreva `MOSTRAR` exatamente para continuar. Se não houver passphrase, apenas a seed será exibida.
 
-## Sintaxe direta
+## Sintaxe dos subcomandos
 
-Além dos subcomandos descritos abaixo, pode usar flags diretas inspiradas em ferramentas como o Nmap:
+- `rustegano password`: gera uma password forte.
+- `rustegano create IMAGEM... --out PASTA [--signatarios P] [--quorum M]`: cria um cofre com 3 a 32 imagens.
+- `rustegano verify IMAGEM...`: tenta recuperar em memória com exatamente M passwords.
+- `rustegano recover IMAGEM...`: recupera em memória e mostra os dados apenas após confirmação explícita.
 
-| Ação | Comando direto | Subcomando equivalente |
-|---|---|---|
-| Criar | `rustegano -c IMG1 IMG2 IMG3 -o PASTA` | `rustegano create IMG1 IMG2 IMG3 --out PASTA` |
-| Verificar | `rustegano -v IMG1 IMG2 IMG3` | `rustegano verify IMG1 IMG2 IMG3` |
-| Recuperar | `rustegano -r IMG1 IMG2 IMG3` | `rustegano recover IMG1 IMG2 IMG3` |
-
-Opções disponíveis:
-
-- `-c, --create IMAGEM...`: cria um cofre com 3 a 32 imagens PNG, JPG/JPEG, WebP ou SVG.
-- `-v, --verify IMAGEM...`: verifica um cofre sem mostrar a seed.
-- `-r, --recover IMAGEM...`: recupera o cofre após confirmação.
-- `-o, --out PASTA`: pasta de saída, obrigatória com `-c/--create`.
-
-Use apenas uma ação por comando:
-
-```bash
-./target/release/rustegano -c a.png b.png c.png -o cofre/
-./target/release/rustegano -v cofre/a.png cofre/b.png cofre/c.png
-./target/release/rustegano -r cofre/a.png cofre/b.png cofre/c.png
-```
+Os argumentos válidos são: `--signatarios` entre 2 e 8 e `--quorum` entre 2 e o número de signatários. Os valores padrão são 3 signatários e quórum 2.
 
 ## Requisitos das imagens
 
-A entrada pode ser:
+A implementação atual aceita somente PNG RGB ou RGBA de 8 bits.
 
-- PNG;
-- JPG ou JPEG;
-- WebP;
-- SVG.
+O payload atual contém 3.566 bytes por imagem. Para o armazenar por LSB sequencial são necessários pelo menos:
 
-JPEG, PNG e WebP são decodificados como RGBA de 8 bits. SVG é rasterizado automaticamente em até 512 pixels no lado maior, com dimensão mínima prática de 64 pixels em cada eixo. Os formatos aceites precisam de capacidade suficiente para armazenar o payload: aproximadamente pelo menos 2280 canais RGB, por exemplo `30 x 76`, `32 x 32` ou uma imagem maior.
+$$3.566 \times 8 = 28.528$$
 
-Os canais alfa não são usados para esconder dados. Os ficheiros originais não são modificados. Todas as cópias criadas pelo programa são gravadas como PNG, mantendo o nome base da imagem original; por exemplo, `foto.jpg` gera `foto.png` na pasta de saída.
+canais RGB. Por exemplo, uma imagem de `95 x 101` possui 28.785 canais RGB e é suficiente. A presença de canal alfa não aumenta a capacidade, pois apenas os canais RGB são usados.
+
+Os ficheiros originais não são modificados. Todas as cópias criadas pelo programa são gravadas como PNG, mantendo o nome base da imagem original.
 
 ## Segurança e funcionamento
 
-### Proteção das partes
+### Proteção das passwords
 
-Para cada imagem:
+Para derivar a chave de cada combinação de signatários:
 
-1. É gerado um salt aleatório de 16 bytes.
-2. A password é derivada com Argon2id:
-   - 128 MiB de memória;
+1. São gerados 16 bytes de salt para o cofre.
+2. As passwords normalizadas são ordenadas.
+3. A entrada inclui o comprimento de cada password seguido do seu conteúdo.
+4. A chave é derivada com Argon2id:
+   - 256 MiB de memória;
    - custo de tempo `3`;
    - paralelismo `1`.
-3. O conteúdo da imagem é cifrado com AES-256-GCM.
+5. Cada combinação possível cifra a chave de dados com AES-256-GCM usando nonce fixo, pois uma chave protege uma única combinação.
 
-### Divisão da seed
+### Modelo limiar
 
-Uma chave aleatória é usada para cifrar a seed e a passphrase BIP39. A chave é depois dividida em partes por XOR. Todas as partes são necessárias para reconstruí-la. Cada parte é guardada dentro de uma imagem diferente.
+Para $p$ signatários e quórum $m$, o número de combinações protegidas é:
 
-Um cofre contém metadados mínimos usados para verificar que as imagens pertencem ao mesmo conjunto, mas não contém a seed em texto claro.
+$$C(p,m) = \binom{p}{m}$$
 
-### Formato v1
+Com o máximo `p = 8`, `m = 4`, existem:
 
-O formato persistido em cada imagem é:
+$$C(8,4)=70$$
+
+combinações. Por isso o formato mantém até 70 slots, o máximo necessário. Os slots são embaralhados aleatoriamente. Para reconstruir o segredo, todas as imagens são combinadas por XOR e deriva-se a chave da combinação fornecida.
+
+Matematicamente, cada share aleatório $r_i$ é gerado para $i = 1,\dots,n-1$, e a última share é:
+
+$$S_n = S \oplus r_1 \oplus r_2 \oplus \cdots \oplus r_{n-1}$$
+
+Assim:
+
+$$S_1 \oplus S_2 \oplus \cdots \oplus S_n = S$$
+
+quando todas as $n$ imagens estão presentes. A ausência ou alteração de uma share impede a reconstrução correta por XOR e AES-GCM autentica o resultado.
+
+### Formato v3
+
+Cada payload persistido contém:
 
 ```text
-salt(16) | nonce(12) | AES-256-GCM(corpo)
-
-corpo:
-  vault_id(16)
-  número de imagens(1)
-  índice da imagem(1)
-  share(32)
-  seed_nonce(12)
-  seed cifrada
+salt(16)
+70 slots × (ciphertext AES-GCM da chave de dados, 48 bytes)
+nonce da seed(12)
+seed cifrada e autenticação(162 bytes de base + 16 bytes de tag)
 ```
 
-Os parâmetros criptográficos e a estrutura fazem parte do formato v1. Alterá-los pode tornar cofres antigos ilegíveis.
+Na prática, o tamanho total é:
+
+$$16 + 70 \times 48 + 12 + 162 + 16 = 3566\text{ bytes}$$
+
+Os parâmetros criptográficos e a estrutura fazem parte do formato atual. Alterá-los pode tornar cofres antigos ilegíveis.
 
 Os ficheiros são gravados com a técnica LSB sequencial: os bits menos significativos dos canais RGB são substituídos pelos bits do payload. Não são usados identificadores em claro para localizar os dados.
 
@@ -290,24 +249,12 @@ Aumente o comprimento de todas as passwords.
 
 ### `as passwords têm de ser todas diferentes`
 
-Cada imagem deve ter uma password distinta.
-
-### `password errada, imagem alterada ou sem cofre`
-
-Confirme a password, o ficheiro correto e a integridade da imagem. Também pode indicar que o ficheiro não pertence ao cofre esperado.
-
-### `as imagens pertencem a cofres diferentes`
-
-O conjunto mistura imagens criadas por operações independentes.
-
-### `o cofre exige N imagens; recebidas M`
-
-O conjunto usado na recuperação contém um número diferente do número configurado na criação.
+Cada signatário deve ter uma password distinta.
 
 ### `imagem demasiado pequena`
 
-Use uma imagem maior ou um SVG com dimensões maiores, com canais RGB suficientes.
+Use uma imagem maior com pelo menos 28.528 canais RGB; por exemplo, `95 x 101` ou maior.
 
-### `formato não suportado; use PNG, JPG, JPEG, WebP ou SVG`
+### `formato não suportado; use PNG RGB/RGBA de 8 bits`
 
-Use apenas PNG, JPG/JPEG, WebP ou SVG com uma extensão reconhecida.
+Use somente PNG RGB ou RGBA de 8 bits. A implementação atual não decodifica JPG, JPEG, WebP ou SVG.

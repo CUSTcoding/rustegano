@@ -1,6 +1,6 @@
 [package]
 name = "rustegano"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [dependencies]
@@ -9,10 +9,10 @@ argon2 = "0.5"
 bip39 = { version = "2", features = ["zeroize"] }
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.2"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 png = "0.17"
-resvg = "0.45"
 rpassword = "7"
+unicode-normalization = "0.1"
+zxcvbn = "3"
 zeroize = "1"
 
 [profile.dev.package."*"]
