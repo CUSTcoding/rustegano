@@ -1,4 +1,4 @@
-//! Argon2id, AES-256-GCM e partilha N-of-N por XOR.
+
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -11,8 +11,8 @@ pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 12;
 pub const TAG_LEN: usize = 16;
 
-// Parâmetros fixos da versão 1 do formato. Mudá-los torna cofres antigos ilegíveis.
-const M_KIB: u32 = 128 * 1024;
+
+const M_KIB: u32 = 256 * 1024;
 const T_COST: u32 = 3;
 const P_COST: u32 = 1;
 
@@ -44,22 +44,6 @@ pub fn open(key: &[u8; 32], nonce: &[u8], ct: &[u8], aad: &[u8]) -> Result<Zeroi
         .map_err(|_| "autenticação falhou".into())
 }
 
-pub fn split(secret: &[u8; 32], n: usize) -> Result<Vec<Key>> {
-    let mut last = Zeroizing::new(*secret);
-    let mut shares = Vec::with_capacity(n);
-    for _ in 1..n {
-        let s = Zeroizing::new(random::<32>()?);
-        last.iter_mut().zip(s.iter()).for_each(|(a, b)| *a ^= b);
-        shares.push(s);
-    }
-    shares.push(last);
-    Ok(shares)
-}
-
-pub fn combine(shares: &[Key]) -> Key {
-    let mut out = Zeroizing::new([0u8; 32]);
-    for s in shares {
-        out.iter_mut().zip(s.iter()).for_each(|(a, b)| *a ^= b);
-    }
-    out
+pub fn xor(acc: &mut [u8], other: &[u8]) {
+    acc.iter_mut().zip(other).for_each(|(a, b)| *a ^= b);
 }
